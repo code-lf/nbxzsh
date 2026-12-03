@@ -1,0 +1,3263 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "宁波商会小程序 API",
+    "description": "商会小程序接口集合，包含活动、帮扶、资讯党建、建议反馈、招商、入会、会员企业及会员架构。只含小程序/API公开或会员本人接口，不含 Admin 管理接口。",
+    "version": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "困难帮扶"
+    },
+    {
+      "name": "商会资讯"
+    },
+    {
+      "name": "党建专题"
+    },
+    {
+      "name": "建议与反馈"
+    },
+    {
+      "name": "招商服务"
+    },
+    {
+      "name": "会员入会"
+    },
+    {
+      "name": "会员企业"
+    },
+    {
+      "name": "会员架构"
+    }
+  ],
+  "paths": {
+    "/chamber/aid/application": {
+      "get": {
+        "summary": "查询本人帮扶申请列表",
+        "deprecated": false,
+        "description": "按登录 Token 的 member_id 过滤，分页返回本人申请摘要。",
+        "tags": [
+          "困难帮扶"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "项目渠道标识，由 uni-app 请求封装自动添加。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本人申请分页；项目业务错误使用同一 HTTP 状态并通过 code 判断。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/aid_ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "data": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/aid_AidApplicationSummary"
+                              }
+                            },
+                            "total": {
+                              "type": "integer"
+                            },
+                            "current_page": {
+                              "type": "integer"
+                            },
+                            "last_page": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "提交困难帮扶申请",
+        "deprecated": false,
+        "description": "仅有效商会会员可提交。服务端自动关联登录账户，不接受 member_id；附件必须先通过私有上传接口取得 token。",
+        "tags": [
+          "困难帮扶"
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "项目渠道标识，由 uni-app 请求封装自动添加。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aid_AidApplicationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "申请成功；参数、权限或状态错误仍使用 HTTP 200，并通过 code=0/401 返回原因。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/aid_ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "application_no": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "integer",
+                              "example": 1
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/aid/application/attachment": {
+      "post": {
+        "summary": "私有上传帮扶申请附件",
+        "deprecated": false,
+        "description": "只接受 JPG/JPEG、PNG、PDF，单文件最大 5MB，每个会员最多 10 个尚未提交文件。 文件存于站点 runtime 私有目录，响应只返回附件 token，不返回公开 URL。提交申请最多关联 5 个附件。",
+        "tags": [
+          "困难帮扶"
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "项目渠道标识，由 uni-app 请求封装自动添加。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "example": ""
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              },
+              "example": {
+                "file": ""
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "上传成功；校验失败使用统一 JSON 错误包装和 code 字段。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/aid_ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "description": "仅作为申请附件引用，不是公开 URL"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/aid/application/{id}": {
+      "get": {
+        "summary": "查询本人申请详情与可见进度",
+        "deprecated": false,
+        "description": "id 必须属于当前登录会员。只返回本人填写的申请信息、申请人可见摘要、被驳回时的审核意见、 状态变更时间线和本人附件元数据；不返回工作人员内部沟通内容、处理结果、UID 或转交记录。",
+        "tags": [
+          "困难帮扶"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "项目渠道标识，由 uni-app 请求封装自动添加。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本人申请详情；不属于当前会员时通过统一 JSON 错误包装返回。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/aid_ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/aid_AidApplicationDetail"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/aid/application/{id}/attachment/{token}": {
+      "get": {
+        "summary": "下载本人申请附件",
+        "deprecated": false,
+        "description": "同时验证当前会员身份、申请归属及附件 token 与该申请的关联；文件以下载响应返回，不暴露存储路径。",
+        "tags": [
+          "困难帮扶"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{48}\\.(jpg|jpeg|png|pdf)$"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "项目渠道标识，由 uni-app 请求封装自动添加。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功时返回附件；身份或关联校验失败时仍使用 HTTP 200，返回项目统一 JSON 错误包装。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/aid_ApiResponse"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/aid/application/{id}/remind": {
+      "post": {
+        "summary": "对本人申请提交催办",
+        "deprecated": false,
+        "description": "仅待审核或处理中申请可催办；写入私有跟进日志，不发送短信或公众号通知。",
+        "tags": [
+          "困难帮扶"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "项目渠道标识，由 uni-app 请求封装自动添加。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "催办已记录；状态或权限错误通过统一 JSON 错误包装返回。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/aid_ApiResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/content/categories": {
+      "get": {
+        "summary": "获取已启用资讯分类",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "商会资讯"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "分类列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/content_CategoryListResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/content/articles": {
+      "get": {
+        "summary": "分页获取已发布商会资讯",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "商会资讯"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "default": 15
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "资讯分类 ID；0 表示全部分类（含未分类文章）",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "标题或摘要关键词",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "资讯分页和可用分类",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/content_NewsPageResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/content/article/{id}": {
+      "get": {
+        "summary": "获取已发布商会资讯详情",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "商会资讯"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文章详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/content_NewsDetailResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "default": {
+            "description": "内容不存在、下架、删除或分类不可用",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/party/topic": {
+      "get": {
+        "summary": "获取已发布党建专题及最新文章",
+        "deprecated": false,
+        "description": "专题未发布时 data 为空对象，不返回专题或党建文章。",
+        "tags": [
+          "党建专题"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "专题及最多 5 篇最新已发布文章",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/content_PartyTopicResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/party/articles": {
+      "get": {
+        "summary": "分页获取已发布党建文章",
+        "deprecated": false,
+        "description": "专题未发布时返回空分页。",
+        "tags": [
+          "党建专题"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "default": 15
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "党建文章分页",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/content_PartyPageResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/party/article/{id}": {
+      "get": {
+        "summary": "获取已发布党建文章详情",
+        "deprecated": false,
+        "description": "党建专题未发布，或文章未发布、已下架、已删除时均不可读取。",
+        "tags": [
+          "党建专题"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "党建文章详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/content_PartyDetailResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "default": {
+            "description": "党建文章不存在或专题未发布",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/feedback/application": {
+      "get": {
+        "summary": "查询本人反馈记录",
+        "deprecated": false,
+        "description": "仅返回当前登录会员提交且未软删除的记录，按提交时间倒序分页。",
+        "tags": [
+          "建议与反馈"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "反馈记录分页",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/feedback_FeedbackPageResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "提交建议或反馈",
+        "deprecated": false,
+        "description": "仅有效商会会员可提交。附件必须先通过私有上传接口取得 token。成功后状态为待处理。",
+        "tags": [
+          "建议与反馈"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/feedback_FeedbackSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "提交结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/feedback_SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer",
+                              "example": 12
+                            },
+                            "feedback_no": {
+                              "type": "string",
+                              "example": "FK20261127093000A1B2C3D4"
+                            },
+                            "status": {
+                              "type": "integer",
+                              "enum": [
+                                1
+                              ],
+                              "description": "待处理"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/feedback/application/attachment": {
+      "post": {
+        "summary": "私有上传反馈附件",
+        "deprecated": false,
+        "description": "登录会员上传文件，文件保存在非 public 私有目录；上传 token 只能在本人提交记录中关联并由鉴权下载接口读取。最多 5 个附件/单个反馈，单文件最大 10 MiB。",
+        "tags": [
+          "建议与反馈"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "example": ""
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              },
+              "example": {
+                "file": ""
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "私有附件标识",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/feedback_SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "description": "不透明私有标识，不是公开 URL"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "description": "字节数"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/feedback/application/{id}": {
+      "get": {
+        "summary": "查询本人反馈详情",
+        "deprecated": false,
+        "description": "使用当前令牌 member_id 限定记录归属；不返回工作人员分派、电话联系、内部备注或其他后台审计内容。",
+        "tags": [
+          "建议与反馈"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本人反馈详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/feedback_SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/feedback_FeedbackDetail"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/feedback/application/{id}/attachment/{token}": {
+      "get": {
+        "summary": "下载本人反馈附件",
+        "deprecated": false,
+        "description": "必须同时匹配当前会员、反馈记录 ID 及该记录 attachment_list 中的 token；未登录、跨会员、跨记录或错误 token 均拒绝。响应为文件流，不提供公开附件 URL。",
+        "tags": [
+          "建议与反馈"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{48}\\.(jpg|jpeg|png|gif|webp|pdf|doc|docx|xls|xlsx)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "私有附件文件流",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "需要会员登录",
+            "headers": {}
+          },
+          "403": {
+            "description": "当前会员无权访问该附件",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/investment/content": {
+      "get": {
+        "summary": "获取已发布的招商专题",
+        "deprecated": false,
+        "description": "仅返回 status=1 的 main 专题；未发布或尚未配置时返回空对象。登录令牌可选，无有效令牌时按游客身份访问。",
+        "tags": [
+          "招商服务"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功，响应体为项目统一包装",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/investment_ContentResponse"
+                },
+                "example": {
+                  "code": 1,
+                  "msg": "SUCCESS",
+                  "data": {
+                    "title": "招商服务",
+                    "subtitle": "携手产业伙伴，共建协同生态",
+                    "banner_image": "upload/chamber/investment/banner.jpg",
+                    "policy_content": "<p>招商政策图文内容</p>",
+                    "industry_content": "<p>产业方向图文内容</p>",
+                    "condition_content": "<p>入驻条件图文内容</p>",
+                    "resource_content": "<p>商会资源与优势</p>",
+                    "process_content": "[{\"title\":\"提交申请\",\"content\":\"填写企业及合作信息\"}]",
+                    "case_content": "[]",
+                    "faq_content": "[]",
+                    "contact_name": "招商联系人",
+                    "contact_mobile": "13800000000",
+                    "update_time": 1795680000
+                  }
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "investment_MemberToken": []
+          }
+        ]
+      }
+    },
+    "/chamber/investment/application": {
+      "post": {
+        "summary": "提交招商合作申请",
+        "deprecated": false,
+        "description": "登录令牌可选；服务端从令牌读取 member_id，客户端不得传 member_id、status、application_no 或审核字段。",
+        "tags": [
+          "招商服务"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/investment_ApplicationInput"
+              },
+              "example": {
+                "company_name": "宁波示例科技有限公司",
+                "contact_name": "张先生",
+                "contact_mobile": "13800000000",
+                "cooperation_direction": "智能制造",
+                "demand_desc": "希望对接本地产业链和园区资源。"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功，已创建待审核申请",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/investment_ApplicationResponse"
+                },
+                "example": {
+                  "code": 1,
+                  "msg": "招商申请已提交",
+                  "data": {
+                    "application_no": "ZS20261126123456A1B2C3D4",
+                    "status": 1
+                  }
+                }
+              }
+            },
+            "headers": {}
+          },
+          "400": {
+            "description": "参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/investment_ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "investment_MemberToken": []
+          }
+        ]
+      }
+    },
+    "/chamber/member/application": {
+      "get": {
+        "summary": "查询本人入会申请状态",
+        "deprecated": false,
+        "description": "返回当前登录会员自己的最新申请、会员档案和会员资格。没有申请或档案时相应字段返回空对象。",
+        "operationId": "getMyChamberMemberApplicationStatus",
+        "tags": [
+          "会员入会"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查询成功，使用项目统一响应包装",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/member_application_StatusResponse"
+                },
+                "example": {
+                  "code": 1,
+                  "msg": "SUCCESS",
+                  "data": {
+                    "is_member": 0,
+                    "member_time": 0,
+                    "profile": {},
+                    "application": {
+                      "id": 16,
+                      "application_no": "HY20261126123456ABCDEF",
+                      "status": 1,
+                      "audit_remark": "",
+                      "create_time": 1795680000,
+                      "audit_time": 0
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "未登录或登录凭证无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/member_application_ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "member_application_MemberToken": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "提交入会申请",
+        "deprecated": false,
+        "description": "需要已登录的既有会员账户。服务端读取令牌中的 member_id，不创建新账户。邀请码启用状态、有效期和使用上限在数据库事务内锁定校验并计数。 每个会员同一时间只能有一条待审核申请；已入会或已通过审核的会员不能重复提交。被驳回后再次申请需要新的有效邀请码。",
+        "operationId": "submitChamberMemberApplication",
+        "tags": [
+          "会员入会"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/member_application_ApplicationInput"
+              },
+              "example": {
+                "invite_code": "A1B2C3D4E5F6",
+                "real_name": "张先生",
+                "contact_mobile": "13800000000",
+                "company_name": "宁波示例科技有限公司",
+                "position": "总经理",
+                "main_business": "工业设备研发及销售",
+                "business_license_image": "upload/2026/11/license.png"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "申请已提交",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/member_application_SubmitResponse"
+                },
+                "example": {
+                  "code": 1,
+                  "msg": "入会申请已提交",
+                  "data": {
+                    "id": 16,
+                    "application_no": "HY20261126123456ABCDEF",
+                    "status": 1,
+                    "create_time": 1795680000
+                  }
+                }
+              }
+            },
+            "headers": {}
+          },
+          "400": {
+            "description": "参数校验失败、邀请码不可用、次数已达上限或已有进行中的申请",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/member_application_ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "未登录或登录凭证无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/member_application_ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "member_application_MemberToken": []
+          }
+        ]
+      }
+    },
+    "/chamber/member/company": {
+      "get": {
+        "summary": "分页查询已发布会员企业",
+        "deprecated": false,
+        "description": "仅返回已发布企业；仅在 is_contact_public=1 时返回联系人姓名和手机号。支持行业、地区与关键字筛选。",
+        "operationId": "listMemberCompanies",
+        "tags": [
+          "会员企业"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 15
+            }
+          },
+          {
+            "name": "industry",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "province",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "请求渠道标识",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberCompanyListResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/member/company/{id}": {
+      "get": {
+        "summary": "获取会员企业详情及荣誉",
+        "deprecated": false,
+        "description": "只允许读取已发布的企业资料；未发布或不存在时返回失败。联系人信息仅在公开开关开启时返回。",
+        "operationId": "getMemberCompanyDetail",
+        "tags": [
+          "会员企业"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "请求渠道标识",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberCompanyDetailResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "400": {
+            "description": "企业不存在或未发布",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/member/architecture": {
+      "get": {
+        "summary": "获取会员职务架构",
+        "deprecated": false,
+        "description": "仅返回有效商会会员且已发布的人物展示，职务按架构树返回。联系方式仅在本人展示已开启时返回。",
+        "operationId": "getMemberArchitecture",
+        "tags": [
+          "会员架构"
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "请求渠道标识",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberArchitectureResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/member/architecture/member/{id}": {
+      "get": {
+        "summary": "获取会员人物展示详情",
+        "deprecated": false,
+        "description": "路径 id 为会员档案 ID；仅返回有效会员且已发布的人物展示。联系方式仅在本人展示已开启时返回。",
+        "operationId": "getMemberPresentationDetail",
+        "tags": [
+          "会员架构"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "请求渠道标识",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPersonResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "400": {
+            "description": "人物展示不存在或不可用",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/activity": {
+      "get": {
+        "summary": "已发布活动列表",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 15
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "channel",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "default": "weapp"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "活动分页",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/activity_Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer"
+                            },
+                            "per_page": {
+                              "type": "integer"
+                            },
+                            "current_page": {
+                              "type": "integer"
+                            },
+                            "last_page": {
+                              "type": "integer"
+                            },
+                            "data": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/activity_Activity"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/activity/{id}": {
+      "get": {
+        "summary": "已发布活动详情",
+        "deprecated": false,
+        "description": "",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "活动已发布则返回详情，不可用时返回 code=0",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/activity_Envelope"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "data": {
+                              "$ref": "#/components/schemas/activity_ActivityDetail"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/activity_Failure"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/chamber/activity/{id}/registration": {
+      "post": {
+        "summary": "提交活动报名",
+        "deprecated": false,
+        "description": "可访客提交。已登录可携带项目会员 Token。活动关闭、满额、同活动同手机号重复或字段校验失败时提交不成功。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "real_name",
+                  "contact_mobile"
+                ],
+                "properties": {
+                  "real_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "contact_mobile": {
+                    "type": "string",
+                    "pattern": "^1[3-9][0-9]{9}$"
+                  },
+                  "signup_data": {
+                    "type": "object",
+                    "description": "键为详情中配置的字段标识，值为字符串。单选值必须是 options 中的选项。",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "properties": {}
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "报名成功返回报名编号，业务拒绝时返回 code=0",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/activity_Envelope"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "data": {
+                              "type": "object",
+                              "required": [
+                                "registration_no"
+                              ],
+                              "properties": {
+                                "registration_no": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/activity_Failure"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "activity_MemberToken": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "activity_Envelope": {
+        "type": "object",
+        "required": [
+          "code",
+          "msg",
+          "data"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      "activity_Failure": {
+        "type": "object",
+        "required": [
+          "code",
+          "msg",
+          "data"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [
+              0
+            ]
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {},
+            "maxItems": 0
+          }
+        }
+      },
+      "activity_Activity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "cover_image": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "organizer": {
+            "type": "string"
+          },
+          "activity_start_time": {
+            "type": "integer",
+            "description": "Unix 秒时间戳"
+          },
+          "activity_end_time": {
+            "type": "integer",
+            "description": "Unix 秒时间戳"
+          },
+          "signup_start_time": {
+            "type": "integer",
+            "description": "0 表示未单独设置"
+          },
+          "signup_end_time": {
+            "type": "integer",
+            "description": "0 表示未单独设置"
+          },
+          "capacity": {
+            "type": "integer",
+            "description": "0 表示不限"
+          },
+          "is_recommend": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          }
+        }
+      },
+      "activity_ActivityDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/activity_Activity"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "nullable": true
+              },
+              "contact_name": {
+                "type": "string"
+              },
+              "contact_mobile": {
+                "type": "string",
+                "description": "活动公开联系电话"
+              },
+              "can_register": {
+                "type": "boolean"
+              },
+              "remaining": {
+                "type": "integer",
+                "description": "不限名额时为 null",
+                "nullable": true
+              },
+              "signup_fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "textarea",
+                        "select"
+                      ]
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "aid_ApiResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 1
+          },
+          "msg": {
+            "type": "string",
+            "example": "SUCCESS"
+          },
+          "data": {}
+        }
+      },
+      "aid_AidApplicationInput": {
+        "type": "object",
+        "required": [
+          "real_name",
+          "contact_mobile",
+          "request_title",
+          "request_type",
+          "request_content"
+        ],
+        "properties": {
+          "real_name": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "contact_mobile": {
+            "type": "string",
+            "pattern": "^1[3-9][0-9]{9}$"
+          },
+          "company_name": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "request_title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "request_type": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "request_content": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "attachment_list": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "token",
+                "name"
+              ],
+              "properties": {
+                "token": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{48}\\.(jpg|jpeg|png|pdf)$"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                }
+              }
+            }
+          }
+        }
+      },
+      "aid_AidApplicationSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "application_no": {
+            "type": "string"
+          },
+          "request_title": {
+            "type": "string"
+          },
+          "request_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "private_summary": {
+            "type": "string",
+            "description": "申请人可见进度摘要"
+          },
+          "due_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix 秒时间戳，0 表示未设置"
+          },
+          "create_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix 秒时间戳"
+          },
+          "update_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix 秒时间戳"
+          }
+        }
+      },
+      "aid_AidApplicationDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/aid_AidApplicationSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "real_name": {
+                "type": "string"
+              },
+              "contact_mobile": {
+                "type": "string"
+              },
+              "company_name": {
+                "type": "string"
+              },
+              "request_content": {
+                "type": "string",
+                "description": "仅返回申请人本人提交的原文"
+              },
+              "audit_remark": {
+                "type": "string",
+                "description": "仅驳回时返回申请人可见原因"
+              },
+              "audit_time": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix 秒时间戳，0 表示尚未审核"
+              },
+              "completed_time": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix 秒时间戳，0 表示尚未办结"
+              },
+              "attachments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "timeline": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "to_status": {
+                      "type": "integer",
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                      ]
+                    },
+                    "create_time": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒时间戳"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "content_ApiResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 1
+          },
+          "msg": {
+            "type": "string",
+            "example": "SUCCESS"
+          },
+          "data": {}
+        },
+        "required": [
+          "code",
+          "msg",
+          "data"
+        ]
+      },
+      "content_Category": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "category_key": {
+            "type": "string"
+          },
+          "category_name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "content_ArticleCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "category_id": {
+            "type": "integer",
+            "description": "党建文章固定为 0"
+          },
+          "category_name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "cover_image": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "is_recommend": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "sort": {
+            "type": "integer"
+          },
+          "publish_time": {
+            "type": "integer",
+            "description": "Unix 时间戳"
+          }
+        }
+      },
+      "content_ArticleDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/content_ArticleCard"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "description": "已移除 script、事件处理属性和危险链接的 HTML 正文"
+              }
+            }
+          }
+        ]
+      },
+      "content_PageData": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/content_ArticleCard"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "current_page": {
+            "type": "integer"
+          },
+          "last_page": {
+            "type": "integer"
+          }
+        }
+      },
+      "content_CategoryListResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/content_ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/content_Category"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "content_NewsPageResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/content_ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/content_PageData"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "categories": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/content_Category"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "content_NewsDetailResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/content_ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/content_ArticleDetail"
+              }
+            }
+          }
+        ]
+      },
+      "content_PartyTopic": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "intro_content": {
+            "type": "string",
+            "description": "Sanitized HTML"
+          },
+          "cover_image": {
+            "type": "string"
+          },
+          "gallery_images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "article_count": {
+            "type": "integer"
+          },
+          "articles": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/content_ArticleCard"
+            }
+          }
+        }
+      },
+      "content_PartyTopicResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/content_ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/content_PartyTopic"
+                  },
+                  {
+                    "type": "object",
+                    "description": "专题草稿或不存在时返回的空对象",
+                    "properties": {}
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "content_PartyPageResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/content_ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/content_PageData"
+              }
+            }
+          }
+        ]
+      },
+      "content_PartyDetailResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/content_ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/content_ArticleDetail"
+              }
+            }
+          }
+        ]
+      },
+      "feedback_SuccessEnvelope": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 1
+          },
+          "msg": {
+            "type": "string",
+            "example": "SUCCESS"
+          },
+          "data": {}
+        }
+      },
+      "feedback_FeedbackSubmit": {
+        "type": "object",
+        "required": [
+          "feedback_type",
+          "title",
+          "content"
+        ],
+        "properties": {
+          "feedback_type": {
+            "type": "string",
+            "enum": [
+              "suggestion",
+              "feedback",
+              "other"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "attachment_list": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "token",
+                "name"
+              ],
+              "properties": {
+                "token": {
+                  "type": "string",
+                  "description": "私有上传接口返回的 token"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "feedback_FeedbackSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "feedback_no": {
+            "type": "string"
+          },
+          "feedback_type": {
+            "type": "string",
+            "enum": [
+              "suggestion",
+              "feedback",
+              "other"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "description": "1待处理、2处理中、3已处理、4已关闭"
+          },
+          "create_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix 秒"
+          },
+          "update_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix 秒"
+          }
+        }
+      },
+      "feedback_FeedbackPageResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/feedback_SuccessEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/feedback_FeedbackSummary"
+                    }
+                  },
+                  "total": {
+                    "type": "integer"
+                  },
+                  "page": {
+                    "type": "integer"
+                  },
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "last_page": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "feedback_FeedbackDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/feedback_FeedbackSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "attachments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "investment_ApplicationInput": {
+        "type": "object",
+        "required": [
+          "company_name",
+          "contact_name",
+          "contact_mobile",
+          "cooperation_direction"
+        ],
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "maxLength": 150,
+            "description": "企业或机构名称"
+          },
+          "contact_name": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "联系人姓名"
+          },
+          "contact_mobile": {
+            "type": "string",
+            "description": "中国大陆手机号",
+            "pattern": "^1[3-9][0-9]{9}$"
+          },
+          "cooperation_direction": {
+            "type": "string",
+            "maxLength": 150,
+            "description": "合作方向"
+          },
+          "demand_desc": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "补充需求说明"
+          }
+        }
+      },
+      "investment_ContentResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 1
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/investment_InvestmentContent"
+              },
+              {
+                "type": "object",
+                "description": "专题不存在或未发布时为空对象",
+                "properties": {}
+              }
+            ]
+          }
+        }
+      },
+      "investment_InvestmentContent": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "banner_image": {
+            "type": "string"
+          },
+          "policy_content": {
+            "type": "string",
+            "description": "HTML 图文内容"
+          },
+          "industry_content": {
+            "type": "string",
+            "description": "HTML 图文内容"
+          },
+          "condition_content": {
+            "type": "string",
+            "description": "HTML 图文内容"
+          },
+          "resource_content": {
+            "type": "string",
+            "description": "HTML 图文内容"
+          },
+          "process_content": {
+            "type": "string",
+            "description": "可为结构化 JSON 字符串"
+          },
+          "case_content": {
+            "type": "string",
+            "description": "可为结构化 JSON 字符串"
+          },
+          "faq_content": {
+            "type": "string",
+            "description": "可为结构化 JSON 字符串"
+          },
+          "contact_name": {
+            "type": "string"
+          },
+          "contact_mobile": {
+            "type": "string"
+          },
+          "update_time": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "investment_ApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 1
+          },
+          "msg": {
+            "type": "string",
+            "example": "招商申请已提交"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "application_no": {
+                "type": "string"
+              },
+              "status": {
+                "type": "integer",
+                "enum": [
+                  1
+                ],
+                "description": "1 表示待审核"
+              }
+            }
+          }
+        }
+      },
+      "investment_ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      "member_application_ApplicationInput": {
+        "type": "object",
+        "required": [
+          "invite_code",
+          "real_name",
+          "contact_mobile",
+          "company_name",
+          "position",
+          "main_business",
+          "business_license_image"
+        ],
+        "properties": {
+          "invite_code": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "由邀请链接或二维码带入的邀请码"
+          },
+          "real_name": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "申请人姓名"
+          },
+          "contact_mobile": {
+            "type": "string",
+            "pattern": "^1[3-9][0-9]{9}$",
+            "description": "中国大陆手机号"
+          },
+          "company_name": {
+            "type": "string",
+            "maxLength": 150,
+            "description": "企业或机构名称"
+          },
+          "position": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "申请人职务"
+          },
+          "main_business": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "主营业务介绍"
+          },
+          "business_license_image": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "使用项目图片上传接口后得到的图片地址"
+          }
+        }
+      },
+      "member_application_StatusResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 1
+          },
+          "msg": {
+            "type": "string",
+            "example": "SUCCESS"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "is_member": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "当前账户是否已成为商会会员"
+              },
+              "member_time": {
+                "type": "integer",
+                "format": "int64",
+                "description": "入会时间 Unix 时间戳；尚未入会时为 0"
+              },
+              "profile": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/member_application_MemberProfile"
+                  },
+                  {
+                    "type": "object",
+                    "description": "尚无会员档案时为空对象",
+                    "properties": {}
+                  }
+                ]
+              },
+              "application": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/member_application_MemberApplication"
+                  },
+                  {
+                    "type": "object",
+                    "description": "尚无申请时为空对象",
+                    "properties": {}
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "member_application_MemberProfile": {
+        "type": "object",
+        "properties": {
+          "real_name": {
+            "type": "string"
+          },
+          "contact_mobile": {
+            "type": "string"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "main_business": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          }
+        }
+      },
+      "member_application_MemberApplication": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "application_no": {
+            "type": "string"
+          },
+          "invite_code": {
+            "type": "string"
+          },
+          "real_name": {
+            "type": "string"
+          },
+          "contact_mobile": {
+            "type": "string"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "main_business": {
+            "type": "string"
+          },
+          "business_license_image": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "description": "1待审核，2已通过，3已驳回"
+          },
+          "audit_remark": {
+            "type": "string"
+          },
+          "create_time": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "audit_time": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "member_application_SubmitResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 1
+          },
+          "msg": {
+            "type": "string",
+            "example": "入会申请已提交"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "application_no": {
+                "type": "string"
+              },
+              "status": {
+                "type": "integer",
+                "enum": [
+                  1
+                ]
+              },
+              "create_time": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        }
+      },
+      "member_application_ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      "MemberCompanyCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "district": {
+            "type": "string"
+          },
+          "company_logo": {
+            "type": "string"
+          },
+          "company_intro": {
+            "type": "string"
+          },
+          "main_business": {
+            "type": "string"
+          },
+          "is_recommend": {
+            "type": "integer"
+          },
+          "is_contact_public": {
+            "type": "integer"
+          },
+          "public_contact_name": {
+            "type": "string",
+            "description": "仅 is_contact_public=1 时返回"
+          },
+          "public_contact_mobile": {
+            "type": "string",
+            "description": "仅 is_contact_public=1 时返回"
+          }
+        }
+      },
+      "MemberCompanyDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MemberCompanyCard"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "company_images": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "company_address": {
+                "type": "string"
+              },
+              "website": {
+                "type": "string"
+              },
+              "honors": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MemberCompanyHonor"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "MemberCompanyHonor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "honor_title": {
+            "type": "string"
+          },
+          "issuing_organization": {
+            "type": "string"
+          },
+          "honor_year": {
+            "type": "integer"
+          },
+          "cover_image": {
+            "type": "string"
+          },
+          "honor_images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "integer"
+          }
+        }
+      },
+      "MemberCompanyPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "current_page": {
+            "type": "integer"
+          },
+          "last_page": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberCompanyCard"
+            }
+          },
+          "filters": {
+            "type": "object",
+            "properties": {
+              "industries": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "provinces": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "districts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "MemberPerson": {
+        "type": "object",
+        "properties": {
+          "member_profile_id": {
+            "type": "integer"
+          },
+          "real_name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "job_title": {
+            "type": "string"
+          },
+          "position_id": {
+            "type": "integer"
+          },
+          "position_name": {
+            "type": "string"
+          },
+          "profile_intro": {
+            "type": "string"
+          },
+          "is_recommend": {
+            "type": "integer"
+          },
+          "company_id": {
+            "type": "integer"
+          },
+          "published_company_name": {
+            "type": "string"
+          },
+          "contact_mobile": {
+            "type": "string",
+            "description": "仅本人展示已开启时返回"
+          },
+          "main_business": {
+            "type": "string",
+            "description": "人物详情返回"
+          }
+        }
+      },
+      "MemberPositionNode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "position_key": {
+            "type": "string"
+          },
+          "position_name": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberPerson"
+            }
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberPositionNode"
+            }
+          }
+        }
+      },
+      "MemberArchitectureResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "positions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MemberPositionNode"
+                }
+              },
+              "total_members": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "MemberPersonResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MemberPerson"
+          }
+        }
+      },
+      "MemberCompanyListResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MemberCompanyPage"
+          }
+        }
+      },
+      "MemberCompanyDetailResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MemberCompanyDetail"
+          }
+        }
+      }
+    },
+    "responses": {},
+    "securitySchemes": {
+      "activity_MemberToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "token"
+      },
+      "investment_MemberToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "token",
+        "description": "项目当前配置的会员 API Token 请求头；可省略以游客身份提交。"
+      },
+      "member_application_MemberToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "token",
+        "description": "项目会员 API Token 请求头，两个接口均要求有效会员登录态。"
+      }
+    }
+  },
+  "servers": [],
+  "security": []
+}

@@ -1,58 +1,106 @@
-import React, { useState, useMemo } from 'react';
-import { Calendar, MapPin, Users, ChevronRight, Search } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Search,
+  Calendar,
+  MapPin,
+  Users,
+  ChevronRight,
+  Loader2,
+  RotateCcw,
+} from 'lucide-react';
 import { motion } from 'motion/react';
-import { View, Text, Image, Input } from '../../taro';
+import { View, Text, Input } from '../../taro';
 import { CommonHeader } from '../CommonHeader';
-import { ACTIVITIES_DATA, ActivityItem } from '../../data/chamberData';
+import { listActivities, ChamberActivity } from '../../services/chamberApi';
+import { formatUnixRange, formatUnixDateTime } from '../../utils/format';
+import { EmptyStateCard, ErrorRetryCard, ResilientImage } from '../ApiStateViews';
 
 interface ActivitiesPageProps {
-  onSelectActivity: (activity: ActivityItem) => void;
-  onQuickSignup: (activity: ActivityItem) => void;
+  onSelectActivity: (activityId: number, preview?: ChamberActivity) => void;
   onBack: () => void;
 }
 
 export const ActivitiesPage: React.FC<ActivitiesPageProps> = ({
   onSelectActivity,
-  onQuickSignup,
   onBack,
 }) => {
-  const [statusFilter, setStatusFilter] = useState<'全部活动' | '报名中' | '即将开始' | '已结束'>('全部活动');
-  const [keyword, setKeyword] = useState('');
+  const [keywordInput, setKeywordInput] = useState('');
+  const [appliedKeyword, setAppliedKeyword] = useState('');
 
-  const filteredActivities = useMemo(() => {
-    return ACTIVITIES_DATA.filter((act) => {
-      const matchStatus = statusFilter === '全部活动' || act.status === statusFilter;
-      const kw = keyword.trim().toLowerCase();
-      const matchKw =
-        !kw ||
-        act.title.toLowerCase().includes(kw) ||
-        act.location.toLowerCase().includes(kw) ||
-        act.subtitle.toLowerCase().includes(kw);
-      return matchStatus && matchKw;
-    });
-  }, [statusFilter, keyword]);
+  const [activities, setActivities] = useState<ChamberActivity[]>([]);
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [total, setTotal] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState('');
+
+  const fetchActivities = useCallback(
+    async (targetPage: number, append: boolean) => {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+
+      try {
+        const res = await listActivities({
+          page: targetPage,
+          limit: 10,
+          keyword: appliedKeyword || undefined,
+        });
+        const payload = res.data;
+        const rows = Array.isArray(payload.data) ? payload.data : [];
+        setActivities((prev) => (append ? [...prev, ...rows] : rows));
+        setPage(payload.current_page || targetPage);
+        setLastPage(payload.last_page || 1);
+        setTotal(payload.total || 0);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '活动列表加载失败');
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [appliedKeyword]
+  );
+
+  useEffect(() => {
+    fetchActivities(1, false);
+  }, [fetchActivities]);
+
+  const handleSearch = () => {
+    setAppliedKeyword(keywordInput.trim());
+  };
 
   return (
     <View className="w-full pb-8 bg-[#EEF3FA] min-h-screen">
       <CommonHeader
-        titleLines={['近期活动预告']}
-        subtitle="相聚甬城 · 资源对接 · 共话发展"
-        verticalPoem={['两汉文化故里', '千年彭城']}
+        titleLines={['商会活动报名']}
+        subtitle="峰会论坛 · 企业走访 · 政企对接"
+        verticalPoem={['两汉文化发源地', '千年彭城']}
         showBack
         onBack={onBack}
+        compact
       >
         <View className="w-full bg-white/95 backdrop-blur-md rounded-full p-1 pl-3.5 flex items-center justify-between shadow-[0_4px_16px_rgba(15,41,82,0.08)] border border-white">
           <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2" />
           <Input
             type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="搜索商会活动名称或举办地点"
+            value={keywordInput}
+            onChange={(e) => setKeywordInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSearch();
+            }}
+            placeholder="搜索活动主题、地点或主办方"
             className="flex-1 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none min-w-0"
           />
           <button
             type="button"
-            className="px-4 py-1.5 rounded-full bg-[#154A96] text-white text-[12.5px] font-medium shrink-0"
+            onClick={handleSearch}
+            className="px-4 py-1.5 min-h-[34px] rounded-full bg-[#154A96] hover:bg-[#103B79] active:scale-95 text-white text-[12.5px] font-medium transition shrink-0"
           >
             搜索
           </button>
@@ -60,131 +108,136 @@ export const ActivitiesPage: React.FC<ActivitiesPageProps> = ({
       </CommonHeader>
 
       <View className="px-3 -mt-2 relative z-20 flex flex-col gap-3">
-        {/* Status Filter Tabs */}
-        <View className="grid grid-cols-4 gap-1.5">
-          {(['全部活动', '报名中', '即将开始', '已结束'] as const).map((st) => {
-            const active = statusFilter === st;
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`py-2 px-1 rounded-full text-[12px] font-medium transition whitespace-nowrap ${
-                  active
-                    ? 'bg-[#154A96] text-white font-semibold shadow-xs'
-                    : 'bg-white/85 text-slate-700 hover:bg-white'
-                }`}
-              >
-                {st}
-              </button>
-            );
-          })}
-        </View>
+        {appliedKeyword && (
+          <View className="bg-white rounded-xl px-3.5 py-2 flex items-center justify-between text-[12px] text-slate-500 shadow-2xs">
+            <Text>关键词 “{appliedKeyword}” 共找到 {total} 场活动</Text>
+            <button
+              type="button"
+              onClick={() => {
+                setKeywordInput('');
+                setAppliedKeyword('');
+              }}
+              className="flex items-center gap-1 text-[#154A96] font-medium"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <Text>清空</Text>
+            </button>
+          </View>
+        )}
 
-        {/* Activities List */}
-        <View className="flex flex-col gap-3">
-          {filteredActivities.map((act, index) => {
-            const percent = Math.min(100, Math.round((act.registeredCount / act.capacity) * 100));
-            return (
+        {loading ? (
+          <View className="bg-white rounded-2xl py-12 flex flex-col items-center gap-2 text-slate-400 text-[12.5px] shadow-[0_4px_20px_rgba(15,41,82,0.04)]">
+            <Loader2 className="w-5 h-5 animate-spin text-[#154A96]" />
+            <Text>正在加载商会活动...</Text>
+          </View>
+        ) : error ? (
+          <ErrorRetryCard message={error} onRetry={() => fetchActivities(1, false)} />
+        ) : activities.length === 0 ? (
+          <EmptyStateCard
+            title="暂无已发布活动"
+            description="当前没有符合条件的公开活动，请稍后刷新查看。"
+            actionLabel={appliedKeyword ? '查看全部活动' : '刷新'}
+            onAction={() => {
+              if (appliedKeyword) {
+                setKeywordInput('');
+                setAppliedKeyword('');
+              } else {
+                fetchActivities(1, false);
+              }
+            }}
+          />
+        ) : (
+          <View className="flex flex-col gap-3">
+            {activities.map((act, idx) => (
               <motion.div
                 key={act.id}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, delay: index * 0.04 }}
-                onClick={() => onSelectActivity(act)}
-                className="bg-white rounded-2xl p-3.5 shadow-[0_4px_20px_rgba(15,41,82,0.05)] border border-white hover:border-blue-200 transition cursor-pointer group"
+                transition={{ duration: 0.2, delay: Math.min(idx * 0.04, 0.2) }}
+                onClick={() => onSelectActivity(act.id, act)}
+                className="bg-white rounded-2xl overflow-hidden shadow-[0_4px_20px_rgba(15,41,82,0.05)] border border-slate-100/80 hover:border-blue-200 transition cursor-pointer group"
               >
-                {/* Top Poster + Details */}
-                <View className="flex items-start gap-3">
-                  <View className="relative w-[124px] h-[82px] rounded-xl overflow-hidden shrink-0 bg-[#EBF3FC]">
-                    <Image
-                      src={act.poster}
-                      alt={act.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <span
-                      className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs ${
-                        act.status === '报名中'
-                          ? 'bg-[#154A96] text-white'
-                          : act.status === '即将开始'
-                          ? 'bg-amber-500 text-white'
-                          : 'bg-slate-600/85 text-white'
-                      }`}
-                    >
-                      {act.status}
+                <View className="relative h-40 w-full bg-slate-100">
+                  <ResilientImage
+                    src={act.cover_image}
+                    alt={act.title}
+                    fallbackLabel={act.title}
+                    className="w-full h-full group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <View className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent pointer-events-none" />
+                  {act.is_recommend === 1 && (
+                    <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10.5px] font-bold shadow-xs">
+                      推荐活动
                     </span>
-                  </View>
-
-                  <View className="flex-1 min-w-0">
-                    <Text className="block text-[14.5px] font-bold text-[#0D2346] leading-snug line-clamp-2 group-hover:text-[#154A96] transition">
-                      {act.title}
-                    </Text>
-                    <Text className="mt-1 block text-[11px] text-slate-500 truncate">
-                      {act.subtitle}
-                    </Text>
-                    <View className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-600 font-mono-num">
-                      <Calendar className="w-3.5 h-3.5 text-[#154A96] shrink-0" />
-                      <Text className="truncate">
-                        {act.date} {act.timeRange}
-                      </Text>
-                    </View>
-                    <View className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-600">
-                      <MapPin className="w-3.5 h-3.5 text-[#154A96] shrink-0" />
-                      <Text className="truncate">{act.location}</Text>
-                    </View>
-                  </View>
+                  )}
+                  <span className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-xs text-white text-[10.5px] font-medium">
+                    {act.capacity > 0 ? `限额 ${act.capacity} 人` : '名额不限'}
+                  </span>
                 </View>
 
-                {/* Bottom Capacity Progress + Action Buttons */}
-                <View className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <View className="flex-1 min-w-0">
-                    <View className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-                      <View className="flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5 text-[#D08C2E]" />
-                        <Text>已报名 {act.registeredCount}/{act.capacity} 人</Text>
-                      </View>
-                      <Text className="font-mono-num text-[#154A96] font-semibold">
-                        {percent}%
+                <View className="p-3.5">
+                  <Text className="font-serif-title text-[16px] font-bold text-[#0A2046] leading-snug block group-hover:text-[#154A96] transition">
+                    {act.title}
+                  </Text>
+                  {act.subtitle && (
+                    <Text className="mt-1 text-[12px] text-slate-500 line-clamp-1 block">
+                      {act.subtitle}
+                    </Text>
+                  )}
+
+                  <View className="mt-2.5 flex flex-col gap-1.5 text-[11.5px] text-slate-600">
+                    <View className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#154A96] shrink-0" />
+                      <Text className="font-mono-num">
+                        活动时间：{formatUnixRange(act.activity_start_time, act.activity_end_time)}
                       </Text>
                     </View>
-                    <View className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                      <View
-                        className="h-full rounded-full bg-gradient-to-r from-[#1A509B] to-[#3B82F6]"
-                        style={{ width: `${percent}%` }}
-                      />
-                    </View>
+                    {act.location && (
+                      <View className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#154A96] shrink-0" />
+                        <Text className="truncate">地点：{act.location}</Text>
+                      </View>
+                    )}
+                    {act.organizer && (
+                      <View className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <Text className="truncate">主办：{act.organizer}</Text>
+                      </View>
+                    )}
                   </View>
 
-                  <View className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectActivity(act);
-                      }}
-                      className="px-3 py-1.5 rounded-full border border-blue-200 text-[#154A96] text-[11.5px] font-semibold hover:bg-blue-50 transition whitespace-nowrap"
-                    >
-                      查看活动
-                    </button>
-                    {act.status !== '已结束' && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onQuickSignup(act);
-                        }}
-                        className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#1953A0] to-[#113C7A] text-white text-[11.5px] font-semibold flex items-center gap-0.5 shadow-xs hover:brightness-110 transition whitespace-nowrap"
-                      >
-                        <Text>报名</Text>
-                        <ChevronRight className="w-3 h-3" />
-                      </button>
-                    )}
+                  <View className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                    <Text className="text-[11px] text-slate-400 font-mono-num">
+                      {act.signup_end_time > 0
+                        ? `报名截止 ${formatUnixDateTime(act.signup_end_time)}`
+                        : '点击查看报名详情'}
+                    </Text>
+                    <span className="px-3.5 py-1.5 rounded-full bg-[#154A96] text-white text-[11.5px] font-semibold flex items-center gap-0.5">
+                      查看与报名
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
                   </View>
                 </View>
               </motion.div>
-            );
-          })}
-        </View>
+            ))}
+
+            {page < lastPage ? (
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => fetchActivities(page + 1, true)}
+                className="w-full min-h-[44px] py-2.5 rounded-2xl bg-white hover:bg-blue-50/70 border border-slate-200/80 text-[12.5px] font-semibold text-[#154A96] flex items-center justify-center gap-1.5 transition"
+              >
+                {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
+                <Text>{loadingMore ? '加载中...' : `加载更多活动 (${activities.length}/${total})`}</Text>
+              </button>
+            ) : (
+              <Text className="text-center text-[11.5px] text-slate-400 py-2 block">
+                已展示全部 {total} 场活动
+              </Text>
+            )}
+          </View>
+        )}
       </View>
     </View>
   );

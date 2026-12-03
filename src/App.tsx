@@ -19,79 +19,100 @@ import {
   Users,
   Flame,
   Calendar,
-  Award,
-  BadgeDollarSign,
+  Briefcase,
+  UserPlus,
+  HeartHandshake,
+  MessageSquarePlus,
+  LogIn,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { View, Text, Image } from './taro';
+import { ASSETS } from './data/chamberData';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import {
-  ASSETS,
-  ACTIVITIES_DATA,
-  EnterpriseItem,
-  MemberItem,
-  NewsArticleItem,
-  ActivityItem,
-} from './data/chamberData';
+  MemberCompanyCard,
+  MemberPerson,
+  ContentArticleCard,
+  ChamberActivity,
+} from './services/chamberApi';
 import { SkeletonScreen } from './components/SkeletonViews';
 import { HomePage } from './components/pages/HomePage';
 import { EnterprisesPage } from './components/pages/EnterprisesPage';
-import { FeaturedEnterprisesPage } from './components/pages/FeaturedEnterprisesPage';
 import { OrgStructurePage } from './components/pages/OrgStructurePage';
 import { MemberDirectoryPage } from './components/pages/MemberDirectoryPage';
 import { NewsPage } from './components/pages/NewsPage';
 import { ActivitiesPage } from './components/pages/ActivitiesPage';
 import { ActivityDetailPage } from './components/pages/ActivityDetailPage';
 import { PartyBuildingPage } from './components/pages/PartyBuildingPage';
+import { InvestmentPage } from './components/pages/InvestmentPage';
+import { MembershipApplyPage } from './components/pages/MembershipApplyPage';
+import { AidPage } from './components/pages/AidPage';
+import { FeedbackPage } from './components/pages/FeedbackPage';
+import { LoginPage } from './components/pages/LoginPage';
 import { ProfilePage } from './components/pages/ProfilePage';
-import { MembershipTiersPage, NotificationsPage } from './components/pages/ProfileSubPages';
 import { BigScreenDashboard } from './components/pages/BigScreenDashboard';
 import {
   EnterpriseDetailModal,
   MemberDetailModal,
   ArticleDetailModal,
-  ActionFormModal,
+  TaroExportModal,
 } from './components/InteractiveModals';
 
 export type MiniProgramPageKey =
   | 'home'
   | 'enterprises'
-  | 'featured-enterprises'
   | 'org'
   | 'directory'
   | 'news'
   | 'activities'
   | 'activity-detail'
   | 'party'
-  | 'profile'
-  | 'membership-tiers'
-  | 'notifications';
+  | 'investment'
+  | 'membership-apply'
+  | 'aid'
+  | 'feedback'
+  | 'login'
+  | 'profile';
 
 export type ViewportDisplayMode = 'responsive-mp' | 'bigscreen' | 'dual';
 
-export default function App() {
-  // Active Mini-Program page & simple navigation back history
+function AppShell() {
+  const { isLoggedIn, isChamberMember } = useAuth();
+
+  // Active Mini-Program page & navigation back history
   const [activePage, setActivePage] = useState<MiniProgramPageKey>('home');
   const [pageHistory, setPageHistory] = useState<MiniProgramPageKey[]>([]);
-  const [directoryRoleFilter, setDirectoryRoleFilter] = useState<string>('全部');
-  const [partySubView, setPartySubView] = useState<'home' | 'topic' | 'detail'>('topic');
-  const [selectedActivity, setSelectedActivity] = useState<ActivityItem>(ACTIVITIES_DATA[0]);
+  const [enterpriseKeyword, setEnterpriseKeyword] = useState<string>('');
+  const [directoryPositionFilter, setDirectoryPositionFilter] = useState<string>('全部');
+  const [selectedActivityId, setSelectedActivityId] = useState<number | null>(null);
+  const [selectedActivityPreview, setSelectedActivityPreview] =
+    useState<ChamberActivity | null>(null);
 
   // Viewport mode: Mini-Program Responsive | PC Big Screen | Dual-Screen Sync
   const [displayMode, setDisplayMode] = useState<ViewportDisplayMode>('responsive-mp');
-  const [mpFrameStyle, setMpFrameStyle] = useState<'iphone15' | 'iphone-promax' | 'fluid-responsive'>('iphone15');
+  const [mpFrameStyle, setMpFrameStyle] = useState<
+    'iphone15' | 'iphone-promax' | 'fluid-responsive'
+  >('iphone15');
 
-  // Skeleton loading state for weak network simulation & page transitions
+  // Skeleton loading state for weak network simulation
   const [isLoadingSkeleton, setIsLoadingSkeleton] = useState<boolean>(false);
   const [weakNetMode, setWeakNetMode] = useState<boolean>(false);
 
-  // Interactive Modals State
-  const [selectedEnterprise, setSelectedEnterprise] = useState<EnterpriseItem | null>(null);
-  const [selectedMember, setSelectedMember] = useState<MemberItem | null>(null);
-  const [selectedArticle, setSelectedArticle] = useState<NewsArticleItem | null>(null);
-  const [activeFormModal, setActiveFormModal] = useState<
-    'investment' | 'assistance' | 'activity' | 'join' | 'taro-code' | null
-  >(null);
-  const [signupActivityContext, setSignupActivityContext] = useState<ActivityItem | null>(null);
+  // Live API Detail Modals State
+  const [selectedCompanyId, setSelectedCompanyId] = useState<number | null>(null);
+  const [selectedCompanyPreview, setSelectedCompanyPreview] =
+    useState<MemberCompanyCard | null>(null);
+
+  const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null);
+  const [selectedPersonPreview, setSelectedPersonPreview] =
+    useState<MemberPerson | null>(null);
+
+  const [selectedArticleId, setSelectedArticleId] = useState<number | null>(null);
+  const [selectedArticleType, setSelectedArticleType] = useState<'news' | 'party'>('news');
+  const [selectedArticlePreview, setSelectedArticlePreview] =
+    useState<ContentArticleCard | null>(null);
+
+  const [showTaroExportModal, setShowTaroExportModal] = useState<boolean>(false);
 
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -106,25 +127,35 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toastMessage]);
 
+  // Listen for auth-required events emitted by AuthProvider
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const custom = ev as CustomEvent<string>;
+      showToast(custom.detail || '登录状态已失效，请重新登录');
+      setDisplayMode('responsive-mp');
+      setActivePage('login');
+    };
+    window.addEventListener('chamber:require-login', handler);
+    return () => window.removeEventListener('chamber:require-login', handler);
+  }, [showToast]);
+
   // Navigate between Mini-Program pages
   const handleNavigatePage = useCallback(
     (targetPage: string, subParam?: string) => {
       const pageKey = targetPage as MiniProgramPageKey;
-      if (pageKey === 'directory' && subParam) {
-        setDirectoryRoleFilter(subParam);
-      } else if (pageKey === 'directory') {
-        setDirectoryRoleFilter('全部');
-      }
 
-      if (pageKey === 'party' && subParam) {
-        setPartySubView(subParam as 'home' | 'topic' | 'detail');
+      if (pageKey === 'directory') {
+        setDirectoryPositionFilter(subParam || '全部');
+      }
+      if (pageKey === 'enterprises') {
+        setEnterpriseKeyword(subParam || '');
       }
 
       setPageHistory((prev) => {
         if (['home', 'enterprises', 'news', 'profile'].includes(pageKey)) {
           return [];
         }
-        return activePage !== pageKey ? [...prev.slice(-6), activePage] : prev;
+        return activePage !== pageKey ? [...prev.slice(-8), activePage] : prev;
       });
 
       if (weakNetMode) {
@@ -132,7 +163,7 @@ export default function App() {
         setTimeout(() => {
           setActivePage(pageKey);
           setIsLoadingSkeleton(false);
-        }, 650);
+        }, 550);
       } else {
         setActivePage(pageKey);
       }
@@ -156,20 +187,42 @@ export default function App() {
     [pageHistory]
   );
 
+  const handleSelectCompany = useCallback((company: MemberCompanyCard) => {
+    setSelectedCompanyPreview(company);
+    setSelectedCompanyId(company.id);
+  }, []);
+
+  const handleSelectCompanyById = useCallback((companyId: number) => {
+    setSelectedCompanyPreview(null);
+    setSelectedCompanyId(companyId);
+  }, []);
+
+  const handleSelectPerson = useCallback((person: MemberPerson) => {
+    setSelectedPersonPreview(person);
+    setSelectedPersonId(person.member_profile_id);
+  }, []);
+
+  const handleSelectNewsArticle = useCallback((article: ContentArticleCard) => {
+    setSelectedArticleType('news');
+    setSelectedArticlePreview(article);
+    setSelectedArticleId(article.id);
+  }, []);
+
+  const handleSelectPartyArticle = useCallback((article: ContentArticleCard) => {
+    setSelectedArticleType('party');
+    setSelectedArticlePreview(article);
+    setSelectedArticleId(article.id);
+  }, []);
+
   const handleOpenActivityDetail = useCallback(
-    (activity: ActivityItem) => {
-      setSelectedActivity(activity);
+    (activityId: number, preview?: ChamberActivity) => {
+      setSelectedActivityId(activityId);
+      setSelectedActivityPreview(preview || null);
       handleNavigatePage('activity-detail');
     },
     [handleNavigatePage]
   );
 
-  const handleOpenActivitySignup = useCallback((activity?: ActivityItem) => {
-    setSignupActivityContext(activity || ACTIVITIES_DATA[0]);
-    setActiveFormModal('activity');
-  }, []);
-
-  // Trigger weak network skeleton demonstration
   const handleToggleSkeletonDemo = () => {
     if (!isLoadingSkeleton) {
       setWeakNetMode(true);
@@ -180,7 +233,7 @@ export default function App() {
     }
   };
 
-  // Bottom 4 Tab Bar Items (Only shown on the 4 main TabBar root pages)
+  // Bottom 4 Tab Bar Items (Shown ONLY on the 4 root pages)
   const bottomTabs: {
     key: MiniProgramPageKey;
     label: string;
@@ -192,32 +245,28 @@ export default function App() {
     { key: 'profile', label: '个人中心', icon: User },
   ];
 
-  // Standalone full-screen secondary pages (org, directory, party, featured-enterprises, activities, activity-detail, membership-tiers, notifications) do NOT render bottom TabBar
   const showBottomTabBar =
     activePage === 'home' ||
     activePage === 'enterprises' ||
     activePage === 'news' ||
     activePage === 'profile';
 
-  // Quick jump bar for all Mini-Program pages
-  const allPagesNav: {
-    key: MiniProgramPageKey;
-    label: string;
-  }[] = [
+  const allPagesNav: { key: MiniProgramPageKey; label: string }[] = [
     { key: 'home', label: '1. 商会首页' },
     { key: 'enterprises', label: '2. 会员企业' },
     { key: 'news', label: '3. 商会资讯' },
     { key: 'profile', label: '4. 个人中心' },
-    { key: 'org', label: '会员架构(无Tab)' },
-    { key: 'directory', label: '会员名录(无Tab)' },
-    { key: 'featured-enterprises', label: '知名风采(无Tab)' },
-    { key: 'activities', label: '活动列表(无Tab)' },
-    { key: 'activity-detail', label: '活动详情(无Tab)' },
-    { key: 'party', label: '党建专题(3子页)' },
-    { key: 'membership-tiers', label: '会员价格(无Tab)' },
+    { key: 'org', label: '会员架构' },
+    { key: 'directory', label: '会员名录' },
+    { key: 'activities', label: '活动报名' },
+    { key: 'party', label: '党建专题' },
+    { key: 'investment', label: '招商服务' },
+    { key: 'membership-apply', label: '入会申请' },
+    { key: 'aid', label: '困难帮扶' },
+    { key: 'feedback', label: '建议反馈' },
+    { key: 'login', label: isLoggedIn ? '切换账号' : '会员登录' },
   ];
 
-  // Render active Mini-Program Page content
   const renderMiniProgramContent = () => {
     if (isLoadingSkeleton) {
       return (
@@ -233,106 +282,110 @@ export default function App() {
         return (
           <HomePage
             onNavigate={handleNavigatePage}
-            onSelectEnterprise={setSelectedEnterprise}
-            onSelectArticle={setSelectedArticle}
+            onSelectCompany={handleSelectCompany}
+            onSelectArticle={handleSelectNewsArticle}
             onSelectActivity={handleOpenActivityDetail}
-            onOpenModal={(m) => {
-              if (m === 'activity') {
-                handleOpenActivitySignup(ACTIVITIES_DATA[0]);
-              } else {
-                setActiveFormModal(m);
-              }
-            }}
           />
         );
       case 'enterprises':
         return (
           <EnterprisesPage
-            onSelectEnterprise={setSelectedEnterprise}
-            onNavigateFeatured={() => handleNavigatePage('featured-enterprises')}
-          />
-        );
-      case 'featured-enterprises':
-        return (
-          <FeaturedEnterprisesPage
-            onSelectEnterprise={setSelectedEnterprise}
-            onBack={() => handleBackPage('home')}
+            initialKeyword={enterpriseKeyword}
+            onSelectCompany={handleSelectCompany}
           />
         );
       case 'org':
         return (
           <OrgStructurePage
             onNavigate={handleNavigatePage}
-            onSelectMember={setSelectedMember}
-            onOpenJoinModal={() => setActiveFormModal('join')}
+            onSelectPerson={handleSelectPerson}
             onBack={() => handleBackPage('home')}
           />
         );
       case 'directory':
         return (
           <MemberDirectoryPage
-            initialRole={directoryRoleFilter}
-            onSelectMember={setSelectedMember}
+            initialPosition={directoryPositionFilter}
+            onSelectPerson={handleSelectPerson}
             onBack={() => handleBackPage('org')}
           />
         );
       case 'news':
         return (
           <NewsPage
-            onSelectArticle={setSelectedArticle}
-            onNavigateParty={(sub) => handleNavigatePage('party', sub || 'topic')}
+            onSelectArticle={handleSelectNewsArticle}
+            onNavigateParty={() => handleNavigatePage('party')}
+          />
+        );
+      case 'party':
+        return (
+          <PartyBuildingPage
+            onSelectPartyArticle={handleSelectPartyArticle}
+            onBack={() => handleBackPage('news')}
           />
         );
       case 'activities':
         return (
           <ActivitiesPage
             onSelectActivity={handleOpenActivityDetail}
-            onQuickSignup={(act) => handleOpenActivitySignup(act)}
             onBack={() => handleBackPage('home')}
           />
         );
       case 'activity-detail':
         return (
           <ActivityDetailPage
-            activity={selectedActivity}
+            activityId={selectedActivityId}
+            previewActivity={selectedActivityPreview}
             onBack={() => handleBackPage('activities')}
-            onSignup={(act) => handleOpenActivitySignup(act)}
+            onShowToast={showToast}
           />
         );
-      case 'party':
+      case 'investment':
         return (
-          <PartyBuildingPage
-            initialSubView={partySubView}
-            onBackToMain={() => handleBackPage('news')}
+          <InvestmentPage
+            onBack={() => handleBackPage('home')}
+            onShowToast={showToast}
+          />
+        );
+      case 'membership-apply':
+        return (
+          <MembershipApplyPage
+            onBack={() => handleBackPage('profile')}
+            onRequireLogin={() => handleNavigatePage('login')}
+            onShowToast={showToast}
+          />
+        );
+      case 'aid':
+        return (
+          <AidPage
+            onBack={() => handleBackPage('profile')}
+            onRequireLogin={() => handleNavigatePage('login')}
+            onGoMembershipApply={() => handleNavigatePage('membership-apply')}
+            onShowToast={showToast}
+          />
+        );
+      case 'feedback':
+        return (
+          <FeedbackPage
+            onBack={() => handleBackPage('profile')}
+            onRequireLogin={() => handleNavigatePage('login')}
+            onGoMembershipApply={() => handleNavigatePage('membership-apply')}
+            onShowToast={showToast}
+          />
+        );
+      case 'login':
+        return (
+          <LoginPage
+            onBack={() => handleBackPage('profile')}
+            onSuccess={() => handleBackPage('profile')}
+            onShowToast={showToast}
           />
         );
       case 'profile':
         return (
           <ProfilePage
             onNavigate={handleNavigatePage}
-            onSelectMember={setSelectedMember}
-            onOpenModal={(m) => {
-              if (m === 'activity') {
-                handleNavigatePage('activities');
-              } else {
-                setActiveFormModal(m);
-              }
-            }}
             onShowToast={showToast}
-          />
-        );
-      case 'membership-tiers':
-        return (
-          <MembershipTiersPage
-            onBack={() => handleBackPage('profile')}
-            onApplyJoin={() => setActiveFormModal('join')}
-          />
-        );
-      case 'notifications':
-        return (
-          <NotificationsPage
-            onBack={() => handleBackPage('profile')}
-            onNavigate={(page) => handleNavigatePage(page)}
           />
         );
       default:
@@ -340,38 +393,39 @@ export default function App() {
     }
   };
 
-  // Render internal Mini-Program Modals & Toast scoped inside the phone frame
   const renderMiniProgramInternalOverlays = () => (
     <>
       <EnterpriseDetailModal
-        enterprise={selectedEnterprise}
-        onClose={() => setSelectedEnterprise(null)}
+        companyId={selectedCompanyId}
+        previewCard={selectedCompanyPreview}
+        onClose={() => {
+          setSelectedCompanyId(null);
+          setSelectedCompanyPreview(null);
+        }}
         onShowToast={showToast}
         scope="mini-program"
       />
       <MemberDetailModal
-        member={selectedMember}
-        onClose={() => setSelectedMember(null)}
+        memberProfileId={selectedPersonId}
+        previewPerson={selectedPersonPreview}
+        onClose={() => {
+          setSelectedPersonId(null);
+          setSelectedPersonPreview(null);
+        }}
+        onOpenCompany={handleSelectCompanyById}
         onShowToast={showToast}
         scope="mini-program"
       />
       <ArticleDetailModal
-        article={selectedArticle}
-        onClose={() => setSelectedArticle(null)}
+        articleId={selectedArticleId}
+        articleType={selectedArticleType}
+        previewArticle={selectedArticlePreview}
+        onClose={() => {
+          setSelectedArticleId(null);
+          setSelectedArticlePreview(null);
+        }}
         scope="mini-program"
       />
-      {activeFormModal !== 'taro-code' && (
-        <ActionFormModal
-          modalType={activeFormModal}
-          activityContext={signupActivityContext}
-          onClose={() => {
-            setActiveFormModal(null);
-            setSignupActivityContext(null);
-          }}
-          onShowToast={showToast}
-          scope="mini-program"
-        />
-      )}
 
       {/* Mini-Program Scoped Toast */}
       <AnimatePresence>
@@ -392,7 +446,6 @@ export default function App() {
     </>
   );
 
-  // Reusable Mini-Program Bottom TabBar
   const renderBottomTabBar = () => (
     <nav className="sticky bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 pt-1.5 pb-2">
       <View className="grid grid-cols-4 items-center">
@@ -434,7 +487,7 @@ export default function App() {
 
   return (
     <View className="min-h-screen bg-[#E4ECF7] text-slate-800 flex flex-col">
-      {/* Top Cross-Platform & Responsive Switcher Bar (Non-sticky compact single-row on real mobile phones so Hero is never covered) */}
+      {/* Top Cross-Platform Switcher Header */}
       <header className="md:sticky md:top-0 z-40 bg-[#0A224E]/95 backdrop-blur-md text-white border-b border-white/10 px-2.5 sm:px-4 lg:px-6 py-1.5 md:py-2 shadow-sm">
         <View className="max-w-[1680px] mx-auto flex items-center justify-between gap-2 md:gap-3">
           <View className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
@@ -446,9 +499,6 @@ export default function App() {
             <Text className="font-serif-title text-[13px] sm:text-[15px] md:text-[16px] font-bold tracking-wide text-white whitespace-nowrap truncate">
               宁波市徐州商会
             </Text>
-            <span className="hidden lg:inline-block px-2 py-0.5 rounded bg-blue-500/20 border border-blue-400/30 text-[10.5px] text-blue-200 whitespace-nowrap">
-              React + Taro 跨端响应式架构
-            </span>
           </View>
 
           <View className="flex items-center gap-0.5 sm:gap-1 bg-white/10 p-0.5 sm:p-1 rounded-lg sm:rounded-xl shrink-0">
@@ -476,7 +526,7 @@ export default function App() {
               }`}
             >
               <Monitor className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-              <Text className="hidden sm:inline">PC端数据大屏</Text>
+              <Text className="hidden sm:inline">PC汇总视图</Text>
               <Text className="sm:hidden">大屏</Text>
             </button>
 
@@ -490,7 +540,7 @@ export default function App() {
               }`}
             >
               <Columns className="w-3.5 h-3.5" />
-              <Text>双端同屏联动</Text>
+              <Text>双端同屏</Text>
             </button>
           </View>
 
@@ -511,10 +561,10 @@ export default function App() {
               >
                 <Text>
                   {mpFrameStyle === 'iphone15'
-                    ? '视口: iPhone 标准 (390×844)'
+                    ? '视口: iPhone (390×844)'
                     : mpFrameStyle === 'iphone-promax'
-                    ? '视口: iPhone Max (430×932)'
-                    : '视口: 宽屏自适应 (860px)'}
+                    ? '视口: Pro Max (430×932)'
+                    : '视口: 宽屏自适应'}
                 </Text>
               </button>
             )}
@@ -530,28 +580,28 @@ export default function App() {
             >
               <Wifi className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               <Text className="hidden sm:inline">
-                {isLoadingSkeleton ? '关闭骨架屏演示' : '弱网骨架屏状态'}
+                {isLoadingSkeleton ? '关闭骨架屏' : '骨架屏预览'}
               </Text>
               <Text className="sm:hidden">{isLoadingSkeleton ? '关骨架' : '骨架'}</Text>
             </button>
 
             <button
               type="button"
-              onClick={() => setActiveFormModal('taro-code')}
+              onClick={() => setShowTaroExportModal(true)}
               className="flex px-2 sm:px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[11px] sm:text-[11.5px] text-emerald-100 items-center gap-1 transition whitespace-nowrap"
             >
               <Code2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-300" />
-              <Text className="hidden sm:inline">导出微信小程序</Text>
+              <Text className="hidden sm:inline">导出小程序</Text>
               <Text className="sm:hidden">导出</Text>
             </button>
           </View>
         </View>
 
-        {/* Sub-Bar: Direct 1-Click Page Switcher (Desktop/Tablet preview only so real mobile stays clean) */}
+        {/* Sub-Bar: Direct 1-Click Page Switcher (Desktop/Tablet preview only) */}
         {displayMode !== 'bigscreen' && (
           <View className="hidden md:flex max-w-[1680px] mx-auto pt-2 mt-2 border-t border-white/10 items-center gap-1.5 overflow-x-auto no-scrollbar">
             <Text className="text-[11px] text-blue-200/80 mr-1 shrink-0">
-              小程序页面直达:
+              页面直达:
             </Text>
             {allPagesNav.map((p) => {
               const active = activePage === p.key;
@@ -576,7 +626,7 @@ export default function App() {
 
       {/* Main Viewport Area */}
       <main className="flex-1 w-full">
-        {/* MODE A: PC Big Screen Dashboard */}
+        {/* MODE A: PC Big Screen Live Summary View */}
         {displayMode === 'bigscreen' && (
           <AnimatePresence mode="wait">
             <motion.div
@@ -597,9 +647,12 @@ export default function App() {
                     setDisplayMode('responsive-mp');
                     handleNavigatePage(page, subParam);
                   }}
-                  onSelectEnterprise={setSelectedEnterprise}
-                  onSelectArticle={setSelectedArticle}
-                  onOpenModal={setActiveFormModal}
+                  onSelectCompany={handleSelectCompany}
+                  onSelectArticle={handleSelectNewsArticle}
+                  onSelectActivity={(id, preview) => {
+                    setDisplayMode('responsive-mp');
+                    handleOpenActivityDetail(id, preview);
+                  }}
                 />
               )}
             </motion.div>
@@ -609,7 +662,6 @@ export default function App() {
         {/* MODE B: Responsive Mini-Program View */}
         {displayMode === 'responsive-mp' && (
           <View className="max-w-[1440px] mx-auto py-0 md:py-5 px-0 md:px-4 flex items-start justify-center gap-6">
-            {/* Mini-Program Viewport Container — Native full-width on real phones, authentic iPhone 9:19.5 frame on desktop */}
             <View
               className={`w-full ${
                 mpFrameStyle === 'iphone15'
@@ -634,14 +686,11 @@ export default function App() {
                 </AnimatePresence>
               </View>
 
-              {/* Bottom TabBar ONLY on the 4 main TabBar root pages */}
               {showBottomTabBar && renderBottomTabBar()}
-
-              {/* Mini-Program Scoped Modals & Toast */}
               {renderMiniProgramInternalOverlays()}
             </View>
 
-            {/* Right Desktop Companion Panel */}
+            {/* Right Desktop Companion Navigation Panel */}
             {mpFrameStyle !== 'fluid-responsive' && (
               <aside className="hidden lg:flex flex-col gap-4 w-[360px] shrink-0 sticky top-24">
                 <View className="bg-white rounded-3xl p-5 shadow-[0_8px_30px_rgba(15,41,82,0.06)] border border-white">
@@ -651,32 +700,38 @@ export default function App() {
                       alt="宁波市徐州商会"
                       className="w-11 h-11 rounded-full bg-slate-50 p-0.5"
                     />
-                    <View>
+                    <View className="min-w-0">
                       <Text className="font-serif-title text-[17px] font-bold text-[#0A2046] block">
                         宁波市徐州商会
                       </Text>
-                      <Text className="text-[11px] text-slate-400 block">
-                        Taro 微信小程序 + PC 数据大屏
+                      <Text className="text-[11px] text-slate-400 block truncate">
+                        {isLoggedIn
+                          ? isChamberMember
+                            ? '当前状态：已登录 · 正式商会会员'
+                            : '当前状态：已登录 · 待入会认证'
+                          : '当前状态：公开浏览（未登录）'}
                       </Text>
                     </View>
                   </View>
 
                   <Text className="mt-3.5 mb-2 block text-[12px] font-bold text-slate-700">
-                    全部页面导航 (点击切换)
+                    真实接口业务页面导航
                   </Text>
 
                   <View className="grid grid-cols-2 gap-2">
                     {[
-                      { key: 'home', title: '商会首页', sub: '焦点+近期活动+企推', icon: Home },
-                      { key: 'enterprises', title: '会员企业', sub: '268家全部企业', icon: Building2 },
-                      { key: 'news', title: '商会资讯', sub: '资讯/活动分页列表', icon: Newspaper },
-                      { key: 'profile', title: '个人中心', sub: '会员架构+会费+服务', icon: User },
-                      { key: 'org', title: '会员架构', sub: '独立完整页(无Tab)', icon: Network },
-                      { key: 'directory', title: '会员名录', sub: '独立完整页(无Tab)', icon: Users },
-                      { key: 'featured-enterprises', title: '知名会员', sub: '推荐企业查看更多', icon: Award },
-                      { key: 'activities', title: '近期活动', sub: '活动预告查看更多', icon: Calendar },
-                      { key: 'membership-tiers', title: '会员会费', sub: '会员等级与价格', icon: BadgeDollarSign },
-                      { key: 'party', title: '党建专题', sub: '含3张红色子页面', icon: Flame },
+                      { key: 'home', title: '商会首页', sub: '实时聚合首页', icon: Home },
+                      { key: 'enterprises', title: '会员企业', sub: '筛选分页+荣誉', icon: Building2 },
+                      { key: 'news', title: '商会资讯', sub: '动态栏目+正文', icon: Newspaper },
+                      { key: 'profile', title: '个人中心', sub: '会员身份+业务', icon: User },
+                      { key: 'org', title: '会员架构', sub: '职务树状视图', icon: Network },
+                      { key: 'directory', title: '会员名录', sub: '按职务筛人物', icon: Users },
+                      { key: 'activities', title: '活动报名', sub: '动态字段报名', icon: Calendar },
+                      { key: 'party', title: '党建专题', sub: '专题图集+文章', icon: Flame },
+                      { key: 'investment', title: '招商服务', sub: '政策+合作申报', icon: Briefcase },
+                      { key: 'membership-apply', title: '会员入会', sub: '邀请码+执照上传', icon: UserPlus },
+                      { key: 'aid', title: '困难帮扶', sub: '进度+催办+附件', icon: HeartHandshake },
+                      { key: 'feedback', title: '建议反馈', sub: '记录+私密附件', icon: MessageSquarePlus },
                     ].map((item) => {
                       const IconComp = item.icon;
                       const isCurr = activePage === item.key;
@@ -714,37 +769,23 @@ export default function App() {
 
                     <button
                       type="button"
+                      onClick={() => handleNavigatePage('login')}
+                      className="p-2.5 rounded-xl border border-slate-200 bg-white hover:border-[#154A96] text-[#0A2046] text-left transition flex items-center justify-center gap-1.5"
+                    >
+                      <LogIn className="w-4 h-4 text-[#154A96]" />
+                      <Text className="text-[12px] font-bold">
+                        {isLoggedIn ? '切换登录账号' : '会员账号登录'}
+                      </Text>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setDisplayMode('bigscreen')}
-                      className="col-span-2 p-2.5 rounded-xl border border-blue-200 bg-gradient-to-br from-[#154A96] to-[#0D2E63] text-white text-left transition flex items-center justify-center gap-2 hover:brightness-110 shadow-xs"
+                      className="p-2.5 rounded-xl border border-blue-200 bg-gradient-to-br from-[#154A96] to-[#0D2E63] text-white text-left transition flex items-center justify-center gap-1.5 hover:brightness-110 shadow-xs"
                     >
                       <Monitor className="w-4 h-4 text-blue-200" />
-                      <Text className="text-[12.5px] font-bold">切换 PC端数据大屏</Text>
+                      <Text className="text-[12px] font-bold">PC汇总大屏</Text>
                     </button>
-                  </View>
-
-                  <View className="mt-4 p-3 rounded-2xl bg-[#F8FAFE] border border-blue-100/80">
-                    <View className="flex items-center justify-between">
-                      <View className="flex items-center gap-1.5">
-                        <Wifi className="w-4 h-4 text-[#154A96]" />
-                        <Text className="text-[12px] font-bold text-[#0D2346]">
-                          弱网环境骨架屏测试
-                        </Text>
-                      </View>
-                      <button
-                        type="button"
-                        onClick={handleToggleSkeletonDemo}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
-                          isLoadingSkeleton
-                            ? 'bg-amber-500 text-white'
-                            : 'bg-[#154A96] text-white hover:bg-[#103B79]'
-                        }`}
-                      >
-                        {isLoadingSkeleton ? '恢复正常网络' : '触发弱网骨架屏'}
-                      </button>
-                    </View>
-                    <Text className="mt-1.5 block text-[11px] text-slate-500 leading-relaxed">
-                      开启后切换任意页面或大屏均可预览 Taro 骨架屏 Shimmer 占位动画，保障弱网流畅反馈。
-                    </Text>
                   </View>
                 </View>
               </aside>
@@ -768,50 +809,58 @@ export default function App() {
                 onSwitchToMiniProgramPage={(page, subParam) => {
                   handleNavigatePage(page, subParam);
                 }}
-                onSelectEnterprise={setSelectedEnterprise}
-                onSelectArticle={setSelectedArticle}
-                onOpenModal={setActiveFormModal}
+                onSelectCompany={handleSelectCompany}
+                onSelectArticle={handleSelectNewsArticle}
+                onSelectActivity={handleOpenActivityDetail}
               />
             </View>
           </View>
         )}
       </main>
 
-      {/* Fullscreen Modals ONLY for PC BigScreen mode or Taro Export dialog */}
+      {/* Fullscreen Modals ONLY for PC BigScreen mode */}
       {displayMode === 'bigscreen' && (
         <>
           <EnterpriseDetailModal
-            enterprise={selectedEnterprise}
-            onClose={() => setSelectedEnterprise(null)}
+            companyId={selectedCompanyId}
+            previewCard={selectedCompanyPreview}
+            onClose={() => {
+              setSelectedCompanyId(null);
+              setSelectedCompanyPreview(null);
+            }}
             onShowToast={showToast}
             scope="fullscreen"
           />
           <MemberDetailModal
-            member={selectedMember}
-            onClose={() => setSelectedMember(null)}
+            memberProfileId={selectedPersonId}
+            previewPerson={selectedPersonPreview}
+            onClose={() => {
+              setSelectedPersonId(null);
+              setSelectedPersonPreview(null);
+            }}
+            onOpenCompany={handleSelectCompanyById}
             onShowToast={showToast}
             scope="fullscreen"
           />
           <ArticleDetailModal
-            article={selectedArticle}
-            onClose={() => setSelectedArticle(null)}
+            articleId={selectedArticleId}
+            articleType={selectedArticleType}
+            previewArticle={selectedArticlePreview}
+            onClose={() => {
+              setSelectedArticleId(null);
+              setSelectedArticlePreview(null);
+            }}
             scope="fullscreen"
           />
         </>
       )}
 
-      {(displayMode === 'bigscreen' || activeFormModal === 'taro-code') && (
-        <ActionFormModal
-          modalType={activeFormModal}
-          activityContext={signupActivityContext}
-          onClose={() => {
-            setActiveFormModal(null);
-            setSignupActivityContext(null);
-          }}
-          onShowToast={showToast}
-          scope="fullscreen"
-        />
-      )}
+      {/* Taro / WeChat Mini-Program Export Modal */}
+      <TaroExportModal
+        open={showTaroExportModal}
+        onClose={() => setShowTaroExportModal(false)}
+        onShowToast={showToast}
+      />
 
       {/* Global Toast ONLY when in BigScreen mode */}
       {displayMode === 'bigscreen' && (
@@ -830,5 +879,17 @@ export default function App() {
         </AnimatePresence>
       )}
     </View>
+  );
+}
+
+export default function App() {
+  const handleRequireLogin = useCallback((reason?: string) => {
+    window.dispatchEvent(new CustomEvent('chamber:require-login', { detail: reason }));
+  }, []);
+
+  return (
+    <AuthProvider onRequireLogin={handleRequireLogin}>
+      <AppShell />
+    </AuthProvider>
   );
 }

@@ -12,6 +12,7 @@ interface CommonHeaderProps {
   onLogoClick?: () => void;
   children?: React.ReactNode;
   compactHeight?: boolean;
+  compact?: boolean;
 }
 
 export const CommonHeader: React.FC<CommonHeaderProps> = ({
@@ -23,13 +24,15 @@ export const CommonHeader: React.FC<CommonHeaderProps> = ({
   onLogoClick,
   children,
   compactHeight = false,
+  compact = false,
 }) => {
+  const isCompact = compactHeight || compact;
   return (
     <View className="relative w-full overflow-hidden select-none">
       {/* Background Hero Image (Stone Horse + Yunlong Pavilion + Lake) */}
       <View
         className={`relative w-full ${
-          compactHeight ? 'min-h-[250px] sm:min-h-[270px]' : 'min-h-[268px] sm:min-h-[290px]'
+          isCompact ? 'min-h-[240px] sm:min-h-[260px]' : 'min-h-[268px] sm:min-h-[290px]'
         } flex flex-col justify-between`}
       >
         <Image

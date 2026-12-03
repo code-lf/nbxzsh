@@ -6,16 +6,18 @@ interface SkeletonWrapperProps {
   pageType:
     | 'home'
     | 'enterprises'
-    | 'featured-enterprises'
     | 'news'
     | 'activities'
     | 'activity-detail'
     | 'profile'
-    | 'membership-tiers'
-    | 'notifications'
     | 'directory'
     | 'org'
     | 'party'
+    | 'investment'
+    | 'membership-apply'
+    | 'aid'
+    | 'feedback'
+    | 'login'
     | 'bigscreen';
   weakNetworkSimulated?: boolean;
 }
